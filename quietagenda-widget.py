@@ -19,7 +19,7 @@ FEED=STATE/'widget-feed.json'
 QUEUE=STATE/'widget-queue'
 OP_ID=re.compile(r'^\d{19}-[a-f0-9]{32}$')
 EVENT_ID=re.compile(r'^[A-Za-z0-9-]{1,100}$')
-WIDGET_VERSION=(1,0,3)
+WIDGET_VERSION=(1,0,4)
 CHECK_SECONDS=3600
 UPDATE_REPO='samie1634/quietagenda-windows-updates'
 UPDATE_ROOT='https://raw.githubusercontent.com/'+UPDATE_REPO+'/'
@@ -167,7 +167,7 @@ def check_update(path,current=WIDGET_VERSION,get=fetch_release,enabled=UPDATE_CH
         current_source=path.read_bytes()
         installed=re.search(rb'^WIDGET_VERSION=\(([0-9]+), *([0-9]+), *([0-9]+)\)',current_source,re.M)
         on_disk=tuple(map(int,installed.groups())) if installed else current
-        manifest=json.loads(get(UPDATE_ROOT+'main/manifest.json',16384))
+        manifest=json.loads(get(UPDATE_ROOT+'refs/heads/main/manifest.json',16384))
         if not isinstance(manifest,dict) or manifest.get('format')!=1:return '업데이트 정보 확인 실패'
         ver=manifest.get('version');sha=manifest.get('sha256');commit=manifest.get('commit')
         if not isinstance(ver,str) or not re.fullmatch(r'[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}',ver):return '업데이트 정보 확인 실패'
