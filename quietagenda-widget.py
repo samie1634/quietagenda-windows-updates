@@ -19,7 +19,7 @@ FEED=STATE/'widget-feed.json'
 QUEUE=STATE/'widget-queue'
 OP_ID=re.compile(r'^\d{19}-[a-f0-9]{32}$')
 EVENT_ID=re.compile(r'^[A-Za-z0-9-]{1,100}$')
-WIDGET_VERSION=(1,0,7)
+WIDGET_VERSION=(1,0,8)
 CHECK_SECONDS=3600
 UPDATE_READY="업데이트 준비됨 · 자동 재실행 대기"
 UPDATE_REPO='samie1634/quietagenda-windows-updates'
@@ -111,6 +111,7 @@ if(-not (Test-Path -LiteralPath $p)){exit 1}"""
 W,H = 468,208
 COLS=(17,62,126,212,272)
 TABLE_PT=10
+SLIDER_X1,SLIDER_X2,SLIDER_Y=W-108,W-28,H-18
 SKIN={'plate': 'iVBORw0KGgoAAAANSUhEUgAAAdQAAADQCAYAAAC+wZDOAAADWklEQVR42u3ZsWrDQBBFUWsKY///x9q4cSqRQAhod2dQkjmn18psc3nW5QIALNuqX/B4vt6uGYCz3W/X0ualHy6gAHQMbMphIgpA97iGmALQXUbLtjNfDgD/Za0OPySkAAjrd0N/+YopAF2MNi+qDgaATlGN7AMBoGNUI+sgAOgc1RBTAFiPaogpAKxHNVwPAKwL6xQA1leqhQoAFQvVOgWA8ZVqoQJA9kK1TgFgbqVaqACQuVCtUwCYX6kWKgBkLlQAQFAB4Pyg+n4KAHP2hlqoAJC1UAEAQQUAQQUAQQUABBUABBUABBUABBUAEFQAEFQAEFQAEFQAQFABQFABQFABQFABAEEFAEEFAEEFAEEFAAQVAAQVAAQVAAQVABBUABBUABBUABBUAEBQAUBQAUBQAQBBBQBBBQBBBQBBBQAEFQAEFQAEFQAEFQAQVAAQVAAQVAAQVABAUAFAUAFAUAFAUAEAQQUAQQUAQQUAQQUABBUABBUABBUAEFQAEFQAEFQAEFQAQFABQFABQFABQFABAEEFAEEFAEEFAEEFAAQVAAQVAAQVAAQVABBUABBUABBUABBUAEBQAUBQAUBQAUBQAQBBBQBBBQBBBQAEFQAEFQAEFQAEFQAQVAAQVAAQVAAQVABAUAFAUAFAUAFAUAEAQQUAQQUAQQUAQQUABBUABBUABBUABBUAEFQAEFQAEFQAEFQAQFABQFABQFABAEEFAEEFAEEFAEEFAAQVAAQVAAQVAAQVABBUABBUABBUABBUAEBQAUBQAUBQAUBQAQBBBQBBBQBBBQBBBQAEFQAEFQAEFQAQVAAQVAAQVAAQVABAUAFAUAFAUAFAUAEAQQUAQQUAQQUAQQUABBUABBUABBUABBUAEFQAEFQAEFQAEFQAQFABQFABQFABQFABAEEFAEEFAEEFAPag3m/XzVUAwLi9oRYqAGQtVABAUAHg9wTVd1QAGPO1nRYqAGQuVCsVAObWqYUKABUL1UoFgPF1aqECQNVCtVIBYGydWqgAULlQrVQAGGtjzD4IAGJ6MKiiCgDHWhhZBwFA15geDqqoAiCmSUEVVQDE9GfTgXw8X2/XDUD3kC4HVVgBENJPcfYPAIC/HtOUhWqxAtA1oqVBFVgAOgQUACjwAa+1hZSfC7IlAAAAAElFTkSuQmCC', 'highlight': 'iVBORw0KGgoAAAANSUhEUgAAAbgAAAAaCAYAAADFaUniAAACnklEQVR42u3dvY4cRRSG4e9UVff07Ng72jH2MiDzE5mAkMQJskEi5D5I+QlIbIFEAkQ4JCEhWcl3YGmEuAE74EeWsGSB10ZmsQS7Mz3dXXUIbBCXMLN6n0s4yauvVVKbJLl7MLPyy6O/96eT5n0L9m7X5UvuMgEAsGHc3WM0xRgOzfTdqiufX5yN7ri7mZlLkv0bt/u/r97ZmVRfN018qW2lvuu4IABggyMnpZTUjIPykJfrvnz8/G51Q1Iws2yS9Ohx//aZWbrVtlK7WmczBTNjvQEANn7JSSpmFud7tX77o/304vnx9cXCkx0e/nXedprbVYrz9bovZhY5GQBg20IXQhjGO7HqTvKbF2b196HU1Ydnz1YvtC1xAwBsJzOznEtIMWiQX/PrHuzB0fpePYqv9F12SYEzAQC2dceFkCSVpa/y6yEEe7XvshE3AMC277icB6Wqmnit14J7cY4CADhdW04lSLyWBACcPnyWBAAQOAAACBwAAAQOAAACBwAAgQMAEDgAAAgcAAAbHbhnvxoAAOA08RBjNBIHADgtzKRSrAo5l8epCs6SAwBsuxCihn5YV8l+De5+azxOJqlwGgDAtnL30jRJQ8539+/VP4do9tlqOfQpRVYcAGCbDZNGZrIv7A3rw/zc6Ich+wcXdlMyU3H3TOgAANsz3Ly4ezefjeqjJ/3N+V797WLhKR0ceHxxZjceHK2fm5wZXUtROj7OynkgcgCAjRZCsPG4tp1G9Z8nw0F/vHxPe1O/ckXZnuXPzMwfPunfqurwUSnlcghpKpfE3+IAABu3256+lsy5b4OFn3LRV/vT9M3/m/ZfvhYLT1ev2iBJS/eXlyfDpWGQ52EgcQCAjUvc7rSRih5+WevHT8yK+9OmmZlL0j9E3R3jJi7qUgAAAABJRU5ErkJggg==', 'add': 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsklEQVR42tWVP2sUURTFf+fNbCZrEi3CgoHVQgNCCiGmSMBiwTLazudZ8lGs01rYydooSFrBRlgimCZFSGJ2MrtzLHYMm3UjMyTFeuHB490/nHveuVyYM1N55seiGshJ0zRqtVpRv98v6rRcKaa9ky4uXp5/BPJ8pfWq33ublX7/Kzmu067hoVA7OvuVAIMqAEO1ul39+Lx/AXzDDBtJVpmiQL0WEnAtFYWaUnRdCcc3F+mG60C6wBcB5FkSxv6vgo0yfq+oqKhu6HQ6Mz9/fXP3w/rm7hD/jXSccwVK0zIVwNrWm+aS3UNatX0oO3iCFqHniPvAJ9ujMlGWCkmPsI/Ppc7Pg3cXf9iYgdS5CGu220DQ9R4DIOxtXSe1kDQyxdH0N2jqboAnW+mDxllWsDp25FkSGklW5IPR+2BvR8SPaXI6Gl4qihfMMeTLSfh+sH8yXauW5J6+eN2T/XKQLK2Uc3ErmU6cNCqpEcBicdoofWFGfFWZTtqGy3cBRPGCJ+J8d5MsMpBvO8kzKNtzeydtAs8Q8XjQqllcrwGOwIej5XvZXW+2q4Vz05T/NzZ/S/83dS6Q/3UsYl8AAAAASUVORK5CYII=', 'clock': 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAEHUlEQVR42rVVTWhcVRT+zr33zSSZFASbWFNRmZk0mkXI5CVirfACYmlmoqnF11VVBBF0qXbrEEXqwtaVFd25EnlosZKkKg0+UamWaRoXIbGTtEpbZARb25j5ee/e42JmMpPa1NTqhbs4vPPu953v/AH/86EN+gm4LjmFwqq/7w8bYNzcIn5WVO+NCLry30XguhKepwHgnqH0FovFEJj7AQFBfC4g/f3Zk1M/Xeu7MYDaD/H+TLeU4gDAe5TVQlz/iQgmDGBMeIK1fjV/eurLaqR/l4zWfTw18qwS1jvCslrDoDTNbD4B0ZxkJsPURULuJKKnSCrooHwof2ri5apcngHA68sCINE/8nTPA3u4e/Cxi0l7187652Qqczxhpz+v29vs0fuS9qh///a9nEiNHK6mbW3OGhFkswLj45y0d8dJmFkwX0Fghs7MTlwAXNnzULktLIYLQog7pVCb5++1LsPzNFxXJhdXPrOibSNBafnJ/MzUx805aaCNzxEANqbylpRWTJtw35nZiQvJ5K4oACx8d/QqCHNsOGTLVOB52raft+B5GkY/Ewal35nEu319+2LwPFMnLxqReDrZ73ZIIUeDctFfOjU1DdeV+fyxMtBLcF0JRhTg1ahzufdDx3FU/vSx37TWb1uR1o4/1aWHATBcVzQA6oYs7pBWixJCfAiA4Hn6rgfdVmA8hOdpBgUArUmg39nJAIiUPMJGGwIyAFBvSlU3fACGTZ8AgzXmAXBiIPOeCCtjiVR6HkREgA0Gile1WkWoysHKol90scwMpBqd7kM1s2EiAQAkuFrPxJoIm0DYDgaRECVm87WJtZWuLfForGhWigpMQqydMQD8usF8DiAmQV0AaDE3+WJoIl2qRW1WK/L2tnZxd35m8NHzJ7xirdYZ2SpQ+Upbh5ARIuazAOBiriERhocNfB+kpG90QFrrMQAfOY6jfN/7Y5XOAgB8urZ3vnIE4BsTBMMqGhOG9SQAFJwCrTJvDDZQPDWS2zb4eNg9mIkDINi2VZOj+TYUcBwFZEVyIDOftEeDeN8Tnc091tDLrfYBSO0nqSQzPgDAyOUCx3EkkKVmMo7jKAAM3w8TqR/etKKxHqP1a0s/HinUJgJfZxa5EvB0vD99MNoaeymoFCcCYZ77+eTkr9cdLbZtJcyWN6xoy/6wUvp266bl4dqe4HUAQHBdAc/TiVT6cCQaeyEMipcBHDTAJKO0CAAcWHfIiLWD2LyiIm29QaX4TalYHjs/98WlekH+0z4QAExiIL2XSB6yrOhWYzR0UK7OF2VJqSIIg1LAbF7Pty8fgO+Htfd4oytTADAdvU77ba0xByQfYWNsEAHAkiBMkxbHF2aOXmx6i29uY7o3XodNPnQrS5/gusIpFKiawGrFVW1f3zzr//j8BY5Z0hv5uEa6AAAAAElFTkSuQmCC', 'calendar': 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAADSUlEQVR42tVVy2vcVRT+vnPvZJxMJrEPo8Qq6Ixp8RGb+EIsZqmUCrr4gVJEFP8CFbtzmJ2LunGj4KJCKYI/UUQJiCgdpFiUVBpQSx4FoRRKwUeSzji/ufccF5m0M3k0xoXi2Z17Dnzn++55AP+xEUniAMg2Y/9mhRtZtSqTJ0/Kxd8HbkZf7i217O09xSvfXb48LABQKJy3xXDLcHcMAOr1evg7oFcpV/Y/edO+RxOrTBx8Y23SxrGqbMWAAGx0dHI3SqXn1bjTEF8HeJrANzATkNrJNTM7QvJbEfd1bLc+Wjj7xY+dAnU9QLUqqNX0jvGnxrzjVyKyW1VBEmYGmPZWQgFImCpAQkTQbmUvnj879f4Kk5r2yIEakCSJE8T3YGiGK43bgVg2w6xGfTYbWCoMAsVmrtCfDSwVJGvvNcNsVH0ua/+xI0b92Hn3zp1jzwwDNVstXq4xqenMTKtfnHtYLXyQt6FLhSy7ZKF1IAwufZotl+QigNhuMlsuSWjYLxZaB5YGlz/HjfgTsf2u+L4b4MO9AAxJIgDgu2k3+6LvU/wq5KtZvvFKhhyNDH5xwHlYR0+jgYaS0MgwtFj0BhpoZrFtpPZo2QNQyFwIfbEEw4cQOSYxeBWN4GpaACKNTghwpSMAkjSLuI/ijqIVsSmAc3mLaOZA+3l++rMvtzNQo/sP/QYSJG1TAFztPxSRJK6y0Dhuhkfyrf77f7oHzcpC45gZHuv2ATw+X+4vx9lG0V9vqHpa0EyRphG0GVJPFQo7WkjTSKz3jXYKaRrXVn5dBivSAvPTU292P86dmTq6mW8m0pmPLSUykIrJSX/XYvGIAne38sWXL9yGrDLfeM1gY90+aOPz5eJhm13OAK+qcJtK5H3eAFBVh1CvBwVHSO69cDptrkiGW3t8wYgB+5CmUUV3ARC4uLjxLkoShzTV8vjB487nDoeQvQRxcwzmRUzNhOoYnEbXkYTqECXCKXWXd/5EjHFuz+CDE/U6dHVVcC3YyENP7yxqPOF87gnrtBTIrp/Z2NcQvoeGF+Z+mDqHapWorQfosfIDhyZIlBDWtrDxWscEwHt4yy2dm/7kTPdG3uoI8Z/dr63vAXr+ZDuWprpV5f9P+wsCDKU56LIPiwAAAABJRU5ErkJggg==', 'confirmed': 'iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAADU0lEQVR42o1UX2hbdRT+zu/epMlNapKKhYAPe3OkKIrTTqg0TkSFqIi7cRXGcA95Uii0jUuh/PqTreu22M4i6AbqENStF18myhgFe5/8s/VhD4lEB+LL2g1dWXZr2tz7u8eHzhl1Vb/Hcw6Hj++c7yNsBQbZzrzILCwIAGhks5wHQqVUiP8L27aNrXpSSgGA/l6nO0wKKBUWZMlKWD27GLxTCIAZl0Poc065urLJmAlEfMdFg1KarlKBfXhsfyQamTG7oqmNtRbAjKgVgw40tN8+vvLbd2OucoPOZaKTsqtUUJwaeSeZSb0fBsGllnezYITUY7ZaqfXmer/2/Y/id3UPZ5OPfVWQJes2s9uazG9qYk+V97363kF++egbB7bSaM/BsR175yTvPjR6CgDd0gx0ix4KshS3rPSvxFg6c+DowKCUJgC4SulBKY3evj4OG9/0C0M8C2Y/eXdGeaurO5zKW0v2vG0I2ykKAJzoSu2KJxIx1v4EAOQnEbpKBQDgLS+TUyxqwxRzRHgAqeTMurfmCxb7ACBXy5HILGQEADDxQMtb89k0rwxVK6fqM80uAGRLGVk6edIvHh49DdBP85XqC85rytPtdo2BAQCo1+ss/jwfETgk+IHHYXg/NswzANhRqm1PjU4w0DtfOWaXTpQiYBCINrjjWCKbzTIAhEAjlkyahhlJny4feRjEVJwuf7jnWGWECHsjMF+ybdtoXMny63NvR0mI+whoAEAulyOhJic1AJjr+mzg+9A6rACAU6k+R+CHmMNhJuORTyrTq9h5b9RVKlhu/rw7kUmlIegDAFjE4uZD2rZtOI6j7UMjs1Y6NezdaD792Xj1/PNHxrp16JlfVN5dBQFg4MXx4WysJ/69DvSP8dbVx7dhW1u9qUIDAOq1GiQg7tHR81e59VQsaY1vH+wXYWhc/Hz8+HUAKMiS9eAzTwx1JWNniYhYt578eOLEL/l8ntxFt+MrGSQnJX2L68lUIjFrdSf2t2560IG+BMAnou2JnnSydaN5Qa+1X3HU7OU/fPlP0zIIBAaAoenyoyHREDMPkCAQ4wcGfbry5dfnXNcNpJTi3yOFQdzpn62j5D9ipMN/12o56q3XGQCu5XLU29fHTrEYbsr+V/wOG+5+ZpEx0B4AAAAASUVORK5CYII=', 'pending': 'iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAACuUlEQVR42pVUXUhTYRh+3m9nTptbv7IUIioQcjfVZXUZFHXTwGkgVlJpRURFXXTTdxZ0UWJ5+qGW00q6iE1TE4Xw4khdByUt8iIpKiWGTtrm8pztvF24lflHPlcfvB/v+z3P+zwfYREwMxERALCu68ogAAwOWoFAwML/IhwO27BM0GIFqWnussJNmfJyl/H+U/ya4igaMdLcV7oqORaNRklV1SwR8YKNpGRRVvbGZhZ8O1rsXNkcn5w4Nfl96OnaDdtfK3Zlh2kYMcOR3Hrp8OHU3MHKv3QiGPtpP1Rc6NKmf01fYcaAqqpMRLuuh7pdBUxbLtbWThUa7kNJI/Xy8umaeE5LnkepqSlcdDfUsXHuS/+ewwW3Q11f7rR2PwMAybkaMxMAhLq7XXdbe57dbO3YDADBYNCOXC1/LxgM2gHg1qOube2dr1hr69qZZyMikYgAgOR4do/d4agmYbOklGJ0dDSL2WIScUNDgwkA5+t8bycmxg9ksuZHAPD7/ZaIx+MCAIhp73Q69el8ne8zoGJpvzCdO+HrX6OkpvJDRH19fQYAsmTdsAgHASAQAC9qC11XAGLt4fOrPzMrXwGAPxy2iZzidOFY5cja1evGNa3fsYS98CEWYymlIEH7iBADgIqSEhI5sbm5pceTSCRGuSi9HwDPTJ4XG1ERjbLb63UAtJ4gggDgjcVmGORXqLV0Bu+1vUg0t/R48pvSdV0BeN4TGxvbnbOjRLMCypJZlDzpvc8ZK+BxGz+qqqqyf7RhFu4HkdIVTudj0zCGzx73nWFmQUTWklnTQs8HbDZli11RetNTySYWitPlLB4yTCNqmum6ia+V71QVnHf13EYkpW7zemM8llB2C1KqixyFu34ZqSPTTs+w05zcc7Jmfx8AC8yEhaKxHEgpxbL+JKnrin9GUPobbF5Qjt8x5Ux4g9xTUwAAAABJRU5ErkJggg=='}
 SKIN['refresh']='iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAC40lEQVR42tVVS2tTQRT+zpm5KaZVcGHATSpNYiQgJr0qWJBbqKBNio/FxZUbdeEPEDcFQ0ERF4KICxWXgossxAdFi5uLCILUCmrctIJPNIKgGNs8Zo6LNLbYpI3ixgOzmjPfeX3fGeD/sDw3zlKjDhEIvr8AUEgJMGb/RWoE31dt7tjzPO26rhPPZG/E03tOLlTTUQV5bma53h0Jh4FNLNJNxFZZ8+7l1Pjr5l23tWUBpmamxvsXvwMAvRx4dHNurRPCCRY5zCoUIW7kY+pAoj8XWODMzOSde/FMtkRAuRWSbge+YfPupOPQbe2sStQq5U/12tw1Ak0LECbAZaWGGPDi6eHTAqkRiDoIkGdgTPrckagCTTCraHXux2hXtftCsVj43vSKp4cvgXmIrAU7XaNEhHp17l2HFUDYmCu6KxytVGePvXo6fhkA4Hk69TnC69aV7PtvqIjIQ2vNDzLGstKrQXJreb7Ms6UvM7w1ue2AxDLZCQBwXdf5Azq3r8ArlSgAwIJ9rJSgThcBUE9PjwCQpa1cbGMC5KmVNn4FCCKRJshGU6+SMvwMgATBoAWC3561EtmYtBTLkgEAGiKwUqv9C6Xy4hY1lEcfWDtiQ05vQ8lF6mB2tGKAyHyLrMJdAhOZ2iEAknoB1XaNIM8oFMzSGbVeFQQAvZ7Xpb92P1daR01lbsfMs4lJ13Wdyb4+i0JK4BfJK5UoCII6ACS25nY5uvak+GjiyzyGrEjVRDq3K7ltvyT6R94m+nM7W7kmk3tXxzLZ86mBgxJLZ483pOLplde17ysUCiae3nOEdegqQLCmfl1gb4J4GkbWMGNAiI6GQuEN1Ur5QZXNwTeT9z4u8GSlbTofJLZl9yAp56zWznZiBWsNCARiRr06OyvAOXwzp6an71batYeWbVdjgIilswPMPCDW9gqoTCTPaxr3Xz8e/7gIR/6CxW0/m44o2umXSfB9burkl/KDwPxl1v+Z/QSqvBmZTPtpwgAAAABJRU5ErkJggg=='
 DAY_COLORS=('#f7faff',)*5+('#e6efff','#faedef')
@@ -258,7 +259,7 @@ class WindowsPositions:
 
 class Widget:
     def __init__(self,root):
-        self.root=root;self.drag=None;self.last_key=None;self.feed=[];self.offset=0;self.actions=[];self.form=None;self.calendar_win=None;self.redraw_calendar=None;self.pref=read_json(PREF) or {}
+        self.root=root;self.drag=None;self.adjusting_alpha=False;self.last_key=None;self.feed=[];self.offset=0;self.actions=[];self.form=None;self.calendar_win=None;self.redraw_calendar=None;self.pref=read_json(PREF) or {}
         self.winpos=WindowsPositions() if sys.platform=='win32' else None
         self.alpha=transparency(self.pref.get('transparency',7))
         self.sync_notice=None;self.refresh_feedback=None;self.refresh_feedback_job=None
@@ -307,13 +308,26 @@ class Widget:
         if self.winpos:self.winpos.place(w,x,y,w.winfo_width(),w.winfo_height())
         else:w.geometry(f'{x:+d}{y:+d}')
     def grab(self,e):
+        if SLIDER_X1-9<=e.x<=SLIDER_X2+9 and abs(e.y-SLIDER_Y)<=9:
+            self.drag=None;self.adjusting_alpha=True;self.slide_alpha(e.x)
+            return 'break'
         for x,y,w,h,fn in reversed(self.actions):
             if x<=e.x<=x+w and y<=e.y<=y+h:
                 self.drag=None;fn();return 'break'
         self.drag=self.start_drag(self.root,e)
+    def slide_alpha(self,x):
+        self.alpha=transparency(round(16*(x-SLIDER_X1)/(SLIDER_X2-SLIDER_X1)))
+        self.root.wm_attributes('-alpha',1-self.alpha/100)
+        self.render()
     def move(self,e):
+        if self.adjusting_alpha:self.slide_alpha(e.x);return 'break'
         if self.drag:self.move_drag(self.root,e,self.drag)
     def drop(self,_):
+        if self.adjusting_alpha:
+            self.adjusting_alpha=False
+            try:self.save_preferences()
+            except OSError:pass
+            return 'break'
         if self.drag:
             self.drag=None
             try:self.save_preferences()
@@ -336,7 +350,7 @@ class Widget:
         w=tk.Toplevel(self.root);self.opacity_win=w;w.title('위젯 투명도');w.geometry('224x85');w.attributes('-topmost',True)
         w.resizable(False,False);x=self.root.winfo_x()+10;y=self.root.winfo_y()+35
         w.geometry(f'{x:+d}{y:+d}')
-        def set_alpha(v):self.alpha=int(float(v));self.root.wm_attributes('-alpha',1-self.alpha/100)
+        def set_alpha(v):self.alpha=int(float(v));self.root.wm_attributes('-alpha',1-self.alpha/100);self.render()
         tk.Scale(w,from_=0,to=16,orient='horizontal',length=180,command=set_alpha,label='투명도 (%)').pack(padx=12,pady=6)
         slider=w.winfo_children()[0];slider.set(self.alpha)
     def save_preferences(self):
@@ -375,7 +389,7 @@ class Widget:
         self.root.after(CHECK_SECONDS*1000,self.poll)
     def restart_if_ready(self):
         if not self.restart_pending:return False
-        if any(w is not None and w.winfo_exists() for w in (self.form,self.opacity_win)) or self.drag is not None:
+        if any(w is not None and w.winfo_exists() for w in (self.form,self.opacity_win)) or self.drag is not None or self.adjusting_alpha:
             return False
         day=self.calendar_cursor[0] if self.calendar_cursor and self.calendar_win and self.calendar_win.winfo_exists() else None
         try:
@@ -623,8 +637,13 @@ class Widget:
             c.create_image(W-26,y,image=self.skin['confirmed' if e.get('confirmed') is True else 'pending'])
             self.actions.append((W-42,y-13,32,26,lambda event=e:self.set_status(event)))
         if self.refresh_feedback:
-            c.create_text(17,H-17,text=self.refresh_feedback,anchor='w',font=(family,-11),fill=muted)
-        if total>4:c.create_text(W-29,H-16,text=f'{self.offset+1}–{self.offset+len(rows)} / {total}',anchor='e',font=(family,-11),fill=muted)
+            c.create_text(17,H-17,text=self.refresh_feedback,anchor='w',font=(family,-11),fill=muted,width=195)
+        c.create_text(SLIDER_X1-10,SLIDER_Y,text='투명도',anchor='e',font=(family,-11),fill=muted)
+        c.create_line(SLIDER_X1,SLIDER_Y,SLIDER_X2,SLIDER_Y,fill='#c9d8e9',width=3,capstyle='round')
+        handle=SLIDER_X1+(SLIDER_X2-SLIDER_X1)*self.alpha/16
+        if handle>SLIDER_X1:c.create_line(SLIDER_X1,SLIDER_Y,handle,SLIDER_Y,fill='#809bbb',width=3,capstyle='round')
+        c.create_oval(handle-4,SLIDER_Y-4,handle+4,SLIDER_Y+4,fill='#587392',outline='#f8fbff',width=1)
+        if total>4:c.create_text(W-165,H-18,text=f'{self.offset+1}–{self.offset+len(rows)} / {total}',anchor='e',font=(family,-11),fill=muted)
 if __name__=='__main__':
     root=tk.Tk()
     if '--install' in sys.argv:root.withdraw();install(root);root.destroy()
