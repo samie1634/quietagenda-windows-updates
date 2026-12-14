@@ -19,7 +19,7 @@ FEED=STATE/'widget-feed.json'
 QUEUE=STATE/'widget-queue'
 OP_ID=re.compile(r'^\d{19}-[a-f0-9]{32}$')
 EVENT_ID=re.compile(r'^[A-Za-z0-9-]{1,100}$')
-WIDGET_VERSION=(1,0,5)
+WIDGET_VERSION=(1,0,6)
 CHECK_SECONDS=3600
 UPDATE_REPO='samie1634/quietagenda-windows-updates'
 UPDATE_ROOT='https://raw.githubusercontent.com/'+UPDATE_REPO+'/'
@@ -197,9 +197,49 @@ class SyncCadence:
     def manual(self):
         return self.action('manual')
 
+def fit_work_area(x,y,w,h,area):
+    left,top,right,bottom=area
+    return min(max(x,left),max(left,right-w)),min(max(y,top),max(top,bottom-h))
+
+class WindowsPositions:
+    """Use signed desktop coordinates instead of Tk edge-relative negative geometry."""
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes as wt
+        self.ct=ctypes;self.wt=wt;self.api=ctypes.windll.user32
+        class MonitorInfo(ctypes.Structure):
+            _fields_=[('cbSize',wt.DWORD),('rcMonitor',wt.RECT),('rcWork',wt.RECT),('dwFlags',wt.DWORD)]
+        self.info_type=MonitorInfo
+        self.api.GetAncestor.argtypes=(wt.HWND,wt.UINT);self.api.GetAncestor.restype=wt.HWND
+        self.api.GetWindowRect.argtypes=(wt.HWND,ctypes.POINTER(wt.RECT));self.api.GetWindowRect.restype=wt.BOOL
+        self.api.GetCursorPos.argtypes=(ctypes.POINTER(wt.POINT),);self.api.GetCursorPos.restype=wt.BOOL
+        self.api.MonitorFromRect.argtypes=(ctypes.POINTER(wt.RECT),wt.DWORD);self.api.MonitorFromRect.restype=wt.HMONITOR
+        self.api.GetMonitorInfoW.argtypes=(wt.HMONITOR,ctypes.POINTER(MonitorInfo));self.api.GetMonitorInfoW.restype=wt.BOOL
+        self.api.SetWindowPos.argtypes=(wt.HWND,wt.HWND,ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_int,wt.UINT)
+        self.api.SetWindowPos.restype=wt.BOOL
+    def hwnd(self,w):
+        inner=w.winfo_id()
+        return self.api.GetAncestor(inner,2) or inner
+    def position(self,w):
+        r=self.wt.RECT()
+        if self.api.GetWindowRect(self.hwnd(w),self.ct.byref(r)):return r.left,r.top
+        return w.winfo_x(),w.winfo_y()
+    def pointer(self,event):
+        p=self.wt.POINT()
+        return (p.x,p.y) if self.api.GetCursorPos(self.ct.byref(p)) else (event.x_root,event.y_root)
+    def place(self,w,x,y,width,height,fit=False):
+        if fit:
+            r=self.wt.RECT(x,y,x+width,y+height)
+            monitor=self.api.MonitorFromRect(self.ct.byref(r),2)
+            mi=self.info_type();mi.cbSize=self.ct.sizeof(mi)
+            if monitor and self.api.GetMonitorInfoW(monitor,self.ct.byref(mi)):
+                a=mi.rcWork;x,y=fit_work_area(x,y,width,height,(a.left,a.top,a.right,a.bottom))
+        return bool(self.api.SetWindowPos(self.hwnd(w),None,x,y,0,0,0x0015))
+
 class Widget:
     def __init__(self,root):
         self.root=root;self.drag=None;self.last_key=None;self.feed=[];self.offset=0;self.actions=[];self.form=None;self.calendar_win=None;self.redraw_calendar=None;self.pref=read_json(PREF) or {}
+        self.winpos=WindowsPositions() if sys.platform=='win32' else None
         self.alpha=transparency(self.pref.get('transparency',7))
         self.sync_notice=None;self.refresh_feedback=None;self.refresh_feedback_job=None
         self.sync=SyncCadence(self.sync_cycle)
@@ -225,17 +265,37 @@ class Widget:
         self.root.after(CHECK_SECONDS*1000,self.poll)
         self.watch_local_changes()
     def position(self,x,y):
-        if isinstance(x,int) and isinstance(y,int) and -490<x<self.root.winfo_screenwidth()-32 and -214<y<self.root.winfo_screenheight()-24:
+        if not (isinstance(x,int) and isinstance(y,int) and abs(x)<64000 and abs(y)<64000):x,y=60,65
+        if self.winpos:
+            # Wait until Tk has mapped the top-level, then use its real wrapper HWND.
+            self.root.geometry('+60+65')
+            self.root.after_idle(lambda:self.winpos.place(self.root,x,y,W,H,fit=True))
+        elif -490<x<self.root.winfo_screenwidth()-32 and -214<y<self.root.winfo_screenheight()-24:
             self.root.geometry(f'{x:+d}{y:+d}')
         else:self.root.geometry('+60+65')
+    def actual_position(self,w):
+        return self.winpos.position(w) if self.winpos else (w.winfo_x(),w.winfo_y())
+    def start_drag(self,w,e):
+        x,y=self.actual_position(w)
+        cx,cy=self.winpos.pointer(e) if self.winpos else (e.x_root,e.y_root)
+        return cx-x,cy-y
+    def move_drag(self,w,e,drag):
+        cx,cy=self.winpos.pointer(e) if self.winpos else (e.x_root,e.y_root)
+        x,y=cx-drag[0],cy-drag[1]
+        if self.winpos:self.winpos.place(w,x,y,w.winfo_width(),w.winfo_height())
+        else:w.geometry(f'{x:+d}{y:+d}')
     def grab(self,e):
         for x,y,w,h,fn in reversed(self.actions):
             if x<=e.x<=x+w and y<=e.y<=y+h:
                 self.drag=None;fn();return 'break'
-        self.drag=(e.x_root-self.root.winfo_x(),e.y_root-self.root.winfo_y())
+        self.drag=self.start_drag(self.root,e)
     def move(self,e):
-        if self.drag:self.root.geometry(f'{e.x_root-self.drag[0]:+d}{e.y_root-self.drag[1]:+d}')
-    def drop(self,_):self.drag=None
+        if self.drag:self.move_drag(self.root,e,self.drag)
+    def drop(self,_):
+        if self.drag:
+            self.drag=None
+            try:self.save_preferences()
+            except OSError:pass
     def shift(self,n):
         _,bound,_=upcoming_rows(self.feed,today(),self.offset+n)
         if bound!=self.offset:self.offset=bound;self.render()
@@ -259,7 +319,8 @@ class Widget:
         slider=w.winfo_children()[0];slider.set(self.alpha)
     def save_preferences(self):
         values={k:v for k,v in self.pref.items() if k!='automatic_sync'}
-        atomic_json(PREF,{**values,'transparency':self.alpha,'x':self.root.winfo_x(),'y':self.root.winfo_y()})
+        x,y=self.actual_position(self.root)
+        atomic_json(PREF,{**values,'transparency':self.alpha,'x':x,'y':y})
     def set_sync_notice(self,text):
         if self.sync_notice is not None and self.sync_notice.winfo_exists():
             self.sync_notice.configure(text=text)
@@ -344,10 +405,12 @@ class Widget:
             except tk.TclError:pass
         w.wm_attributes('-alpha',opacity)
         self.root.update_idletasks()
-        x=min(max(0,self.root.winfo_x()+8),max(0,w.winfo_screenwidth()-width-12))
-        below=self.root.winfo_y()+42
-        y=min(max(0,below),max(0,w.winfo_screenheight()-height-52))
-        w.geometry(f'{width}x{height}{x:+d}{y:+d}')
+        rx,ry=self.actual_position(self.root)
+        x,y=rx+8,ry+42
+        if self.winpos:w.geometry(f'{width}x{height}')
+        else:
+            x,y=fit_work_area(x,y,width,height,(0,0,w.winfo_screenwidth(),w.winfo_screenheight()))
+            w.geometry(f'{width}x{height}{x:+d}{y:+d}')
         c=tk.Canvas(w,bg=self.key,highlightthickness=0)
         c.pack(fill='both',expand=True)
         rounded(c,4,5,width-8,height-8,22,'#dee7f3')
@@ -355,10 +418,10 @@ class Widget:
         rounded(c,10,10,width-16,66,16,'#f7faff')
         c.create_line(24,14,width-30,14,fill='#ffffff',width=2)
         c.create_text(23,39,anchor='w',text=title,font=('Malgun Gothic',14,'bold'),fill='#18263e')
-        drag={}
-        def grab(e):drag.update(x=e.x_root-w.winfo_x(),y=e.y_root-w.winfo_y())
+        drag=[]
+        def grab(e):drag[:]=self.start_drag(w,e)
         def move(e):
-            if drag:w.geometry(f"{e.x_root-drag['x']:+d}{e.y_root-drag['y']:+d}")
+            if drag:self.move_drag(w,e,drag)
         c.bind('<ButtonPress-1>',grab)
         c.bind('<B1-Motion>',move)
         close=glass_button(w,'×',w.destroy,background='#e4ebf5')
@@ -367,6 +430,7 @@ class Widget:
         c.create_window(20,76,window=body,width=width-48,height=height-105,anchor='nw')
         w.bind('<Escape>',lambda _:w.destroy())
         w.deiconify()
+        if self.winpos:w.after_idle(lambda:self.winpos.place(w,x,y,width,height,fit=True) if w.winfo_exists() else None)
         w.lift()
         return w,body
     def open_calendar(self):
