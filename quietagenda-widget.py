@@ -19,8 +19,9 @@ FEED=STATE/'widget-feed.json'
 QUEUE=STATE/'widget-queue'
 OP_ID=re.compile(r'^\d{19}-[a-f0-9]{32}$')
 EVENT_ID=re.compile(r'^[A-Za-z0-9-]{1,100}$')
-WIDGET_VERSION=(1,0,6)
+WIDGET_VERSION=(1,0,7)
 CHECK_SECONDS=3600
+UPDATE_READY="업데이트 준비됨 · 자동 재실행 대기"
 UPDATE_REPO='samie1634/quietagenda-windows-updates'
 UPDATE_ROOT='https://raw.githubusercontent.com/'+UPDATE_REPO+'/'
 # Only enable after the dedicated release repository and its first manifest are verified.
@@ -176,15 +177,34 @@ def check_update(path,current=WIDGET_VERSION,get=fetch_release,enabled=UPDATE_CH
         if not isinstance(commit,str) or not re.fullmatch(r'[0-9a-f]{40}',commit):return '업데이트 정보 확인 실패'
         version=tuple(map(int,ver.split('.')))
         if version<=on_disk:
-            return '업데이트 준비됨 · 다음 실행에 적용' if on_disk>current else '프로그램 최신'
+            return UPDATE_READY if on_disk>current else '프로그램 최신'
         data=get(UPDATE_ROOT+commit+'/quietagenda-widget.py',524288)
         incoming=re.search(rb'^WIDGET_VERSION=\(([0-9]+), *([0-9]+), *([0-9]+)\)',data,re.M)
         if hashlib.sha256(data).hexdigest()!=sha or not incoming or tuple(map(int,incoming.groups()))!=version:
             return '업데이트 파일 검증 실패'
+        # The previous program can be recovered without touching schedules or settings.
+        replace_widget(path.with_suffix('.py.previous'),current_source)
         replace_widget(path,data)
-        return '업데이트 준비됨 · 다음 실행에 적용'
+        return UPDATE_READY
     except (OSError,ValueError,TypeError,SyntaxError):
         return 'GitHub 업데이트 확인 실패'
+
+def restart_command(executable,script,reopen_date=None,windows=False):
+    executable=Path(executable)
+    if windows and executable.name.lower()=='python.exe':
+        pythonw=executable.with_name('pythonw.exe')
+        if pythonw.is_file():executable=pythonw
+    args=[str(executable),str(Path(script).resolve())]
+    if reopen_date is not None:
+        args+=['--calendar-date',reopen_date.isoformat()]
+    return args
+
+def calendar_arg(argv):
+    try:
+        at=argv.index('--calendar-date')
+        return dt.date.fromisoformat(argv[at+1])
+    except (ValueError,IndexError):
+        return None
 
 class SyncCadence:
     """Hour interval, local change, and manual click share the same entry point."""
@@ -243,7 +263,7 @@ class Widget:
         self.alpha=transparency(self.pref.get('transparency',7))
         self.sync_notice=None;self.refresh_feedback=None;self.refresh_feedback_job=None
         self.sync=SyncCadence(self.sync_cycle)
-        self.update_running=False;self.update_results=queue.Queue();self.update_msg='GitHub 버전 확인 대기'
+        self.update_running=False;self.restart_pending=False;self.opacity_win=None;self.calendar_cursor=None;self.update_results=queue.Queue();self.update_msg='GitHub 버전 확인 대기'
         root.title('QuietAgenda 위젯');root.geometry(f'{W}x{H}');root.resizable(False,False)
         root.overrideredirect(True);root.attributes('-topmost',True)
         self.key='#f5f6f9' if sys.platform=='win32' else '#eaedf2'
@@ -264,6 +284,8 @@ class Widget:
         self.refresh()
         self.root.after(CHECK_SECONDS*1000,self.poll)
         self.watch_local_changes()
+        restored=calendar_arg(sys.argv)
+        if restored:self.root.after_idle(lambda:self.open_calendar(restored))
     def position(self,x,y):
         if not (isinstance(x,int) and isinstance(y,int) and abs(x)<64000 and abs(y)<64000):x,y=60,65
         if self.winpos:
@@ -311,7 +333,7 @@ class Widget:
         try:menu.tk_popup(e.x_root,e.y_root)
         finally:menu.grab_release()
     def opacity_dialog(self):
-        w=tk.Toplevel(self.root);w.title('위젯 투명도');w.geometry('224x85');w.attributes('-topmost',True)
+        w=tk.Toplevel(self.root);self.opacity_win=w;w.title('위젯 투명도');w.geometry('224x85');w.attributes('-topmost',True)
         w.resizable(False,False);x=self.root.winfo_x()+10;y=self.root.winfo_y()+35
         w.geometry(f'{x:+d}{y:+d}')
         def set_alpha(v):self.alpha=int(float(v));self.root.wm_attributes('-alpha',1-self.alpha/100)
@@ -351,6 +373,27 @@ class Widget:
     def poll(self):
         self.sync.automatic_tick()
         self.root.after(CHECK_SECONDS*1000,self.poll)
+    def restart_if_ready(self):
+        if not self.restart_pending:return False
+        if any(w is not None and w.winfo_exists() for w in (self.form,self.opacity_win)) or self.drag is not None:
+            return False
+        day=self.calendar_cursor[0] if self.calendar_cursor and self.calendar_win and self.calendar_win.winfo_exists() else None
+        try:
+            self.save_preferences()
+            args=restart_command(sys.executable,__file__,day,windows=sys.platform=='win32')
+            subprocess.Popen(args, close_fds=True,
+                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0) if sys.platform=='win32' else 0,
+                start_new_session=(sys.platform!='win32'))
+        except (OSError,ValueError):
+            self.restart_pending=False
+            self.set_sync_notice('업데이트는 받았지만 자동 재실행에 실패했어요.')
+            self.refresh_feedback='자동 재실행 실패 · 위젯을 다시 열어 주세요'
+            self.render()
+            return False
+        self.restart_pending=False
+        self.root.destroy()
+        return True
     def watch_local_changes(self):
         # Local file change detection only. No program network check unless data really changed.
         key=self.data_key()
@@ -360,12 +403,13 @@ class Widget:
         try:
             self.update_msg=self.update_results.get_nowait()
             self.update_running=False
+            if self.update_msg==UPDATE_READY:self.restart_pending=True
             self.set_sync_notice(self.update_msg+'  ·  iPhone 미연결')
             self.refresh_feedback=self.update_msg;self.render()
             if self.refresh_feedback_job is not None:self.root.after_cancel(self.refresh_feedback_job)
             self.refresh_feedback_job=self.root.after(4500,self.clear_refresh_feedback)
         except queue.Empty:pass
-        self.root.after(1200,self.watch_local_changes)
+        if not self.restart_if_ready():self.root.after(1200,self.watch_local_changes)
     @staticmethod
     def data_key():
         def stamp(p):
@@ -433,11 +477,11 @@ class Widget:
         if self.winpos:w.after_idle(lambda:self.winpos.place(w,x,y,width,height,fit=True) if w.winfo_exists() else None)
         w.lift()
         return w,body
-    def open_calendar(self):
+    def open_calendar(self,selected_day=None):
         if self.calendar_win and self.calendar_win.winfo_exists():
             self.calendar_win.lift();self.calendar_win.focus_force();return
         self.calendar_win,body=self.glass_popup('일정 달력',456,548)
-        cursor=[dt.date.fromisoformat(today())]
+        cursor=[selected_day or dt.date.fromisoformat(today())];self.calendar_cursor=cursor
         nav=tk.Frame(body,bg='#edf3fb');nav.pack(fill='x',pady=(1,8))
         month=tk.Label(nav,bg='#edf3fb',fg='#18263e',font=('Malgun Gothic',13,'bold'))
         month.pack(side='left',padx=8)
