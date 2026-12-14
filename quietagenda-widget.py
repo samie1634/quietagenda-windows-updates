@@ -19,7 +19,7 @@ FEED=STATE/'widget-feed.json'
 QUEUE=STATE/'widget-queue'
 OP_ID=re.compile(r'^\d{19}-[a-f0-9]{32}$')
 EVENT_ID=re.compile(r'^[A-Za-z0-9-]{1,100}$')
-WIDGET_VERSION=(1,0,1)
+WIDGET_VERSION=(1,0,2)
 CHECK_SECONDS=3600
 UPDATE_REPO='samie1634/quietagenda-windows-updates'
 UPDATE_ROOT='https://raw.githubusercontent.com/'+UPDATE_REPO+'/'
@@ -143,7 +143,7 @@ class UpdateRedirectGuard(urllib.request.HTTPRedirectHandler):
 
 def fetch_release(url,limit):
     opener=urllib.request.build_opener(UpdateRedirectGuard())
-    with opener.open(urllib.request.Request(url,headers={'Accept':'application/octet-stream'}),timeout=5) as response:
+    with opener.open(urllib.request.Request(url,headers={'Accept':'application/octet-stream'}),timeout=18) as response:
         raw=response.read(limit+1)
     if len(raw)>limit:raise ValueError('Release file exceeds limit.')
     return raw
